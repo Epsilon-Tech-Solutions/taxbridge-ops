@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+.keys/
+db/*.db
+db/*.db-wal
+db/*.db-shm
+.DS_Store

@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaxBridge Ops — eTIMS Integration Operations Platform</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Prominent persistent regulatory notice across all views -->
+  <div class="regulatory-banner" role="region" aria-label="Regulatory Boundary Notice">
+    <span class="reg-badge">REGULATORY BOUNDARY</span>
+    <span id="regulatory-text">
+      TaxBridge Ops is an operational monitoring and reconciliation layer around an existing
+      KRA-certified eTIMS integration. It is <strong>NOT</strong> a KRA-certified integrator,
+      does not replace KRA eTIMS, and does not issue tax advice or alter invoices.
+    </span>
+  </div>
+
+  <!-- Authentication / Onboarding Screen -->
+  <main id="auth-screen" class="auth-wrapper">
+    <section class="auth-card">
+      <div class="brand-header">
+        <div class="brand-mark">TB</div>
+        <div>
+          <h1>TaxBridge Ops</h1>
+          <p class="subtitle">eTIMS Integration Monitoring, Safe Retries &amp; Reconciliation Console</p>
+        </div>
+      </div>
+
+      <div id="auth-alert" class="alert hidden"></div>
+
+      <form id="login-form" class="stack-form">
+        <label>
+          <span>Work Email</span>
+          <input type="email" id="login-email" required placeholder="support@savannapos.co.ke" />
+        </label>
+        <label>
+          <span>Password</span>
+          <input type="password" id="login-password" required placeholder="••••••••••••" />
+        </label>
+        <div class="row-actions">
+          <button type="submit" class="btn btn-primary">Sign In to Workspace</button>
+          <button type="button" id="open-register-btn" class="btn btn-secondary">Create Vendor Workspace</button>
+        </div>
+      </form>
+
+      <div class="demo-creds">
+        <h3>Quick Pilot Sign-In (2 Isolated Vendor Tenants)</h3>
+        <p class="muted">Select any demo role to test RBAC permissions and strict cross-tenant isolation:</p>
+        <div class="demo-grid">
+          <button type="button" class="demo-btn" data-email="admin@savannapos.co.ke" data-pass="SavannaAdmin!2026">
+            <strong>SavannaPOS</strong><span>Vendor Admin</span>
+          </button>
+          <button type="button" class="demo-btn" data-email="cto@savannapos.co.ke" data-pass="SavannaCto!2026">
+            <strong>SavannaPOS</strong><span>CTO / Developer</span>
+          </button>
+          <button type="button" class="demo-btn" data-email="support@savannapos.co.ke" data-pass="SavannaSupport!2026">
+            <strong>SavannaPOS</strong><span>Support Lead</span>
+          </button>
+          <button type="button" class="demo-btn" data-email="finance@savannapos.co.ke" data-pass="SavannaFinance!2026">
+            <strong>SavannaPOS</strong><span>Finance / Ops</span>
+          </button>
+          <button type="button" class="demo-btn tenant-alt" data-email="admin@riftvalleyerp.co.ke" data-pass="RiftAdmin!2026">
+            <strong>RiftValley ERP</strong><span>Vendor Admin (Tenant 2)</span>
+          </button>
+          <button type="button" class="demo-btn tenant-alt" data-email="support@riftvalleyerp.co.ke" data-pass="RiftSupport!2026">
+            <strong>RiftValley ERP</strong><span>Support Lead (Tenant 2)</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Workspace Registration Modal -->
+  <div id="register-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Create Vendor Workspace</h2>
+        <button type="button" id="close-register-btn" class="btn-icon">&times;</button>
+      </div>
+      <div id="register-alert" class="alert hidden"></div>
+      <form id="register-form" class="stack-form">
+        <label><span>Software Vendor Name</span><input type="text" id="reg-company" required placeholder="Nairobi Retail POS Ltd" /></label>
+        <label><span>Admin Full Name</span><input type="text" id="reg-fullname" required placeholder="Grace Wambui" /></label>
+        <label><span>Admin Email</span><input type="email" id="reg-email" required placeholder="grace@nairobipos.co.ke" /></label>
+        <label><span>Password (min 8 chars)</span><input type="password" id="reg-password" required minlength="8" /></label>
+        <label>
+          <span>Pilot Plan</span>
+          <select id="reg-plan">
+            <option value="Developer">Developer (KES 5,000/mo)</option>
+            <option value="Growth" selected>Growth (KES 15,000/mo)</option>
+            <option value="Vendor Pro">Vendor Pro (KES 30,000–50,000/mo)</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Create Workspace &amp; Generate Verification Token</button>
+      </form>
+      <form id="verify-form" class="stack-form hidden">
+        <p class="muted">Step 2: Verify admin email using the generated verification token:</p>
+        <label><span>Email</span><input type="email" id="verify-email" required readonly /></label>
+        <label><span>Verification Token</span><input type="text" id="verify-token" required /></label>
+        <button type="submit" class="btn btn-primary">Verify Email &amp; Activate Sign-In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Authenticated Console -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">TB</div>
+        <div>
+          <div class="brand-title">TaxBridge Ops</div>
+          <div id="sidebar-tenant" class="tenant-pill">Workspace</div>
+        </div>
+      </div>
+      <nav class="nav-list" id="nav-tabs">
+        <button type="button" class="nav-item active" data-view="overview">Overview &amp; Health</button>
+        <button type="button" class="nav-item" data-view="transactions">Transaction Ledger</button>
+        <button type="button" class="nav-item" data-view="exceptions">Exceptions &amp; Retries</button>
+        <button type="button" class="nav-item" data-view="reconciliation">Reconciliation &amp; CSV</button>
+        <button type="button" class="nav-item" data-view="provider">Provider &amp; Simulator</button>
+        <button type="button" class="nav-item" data-view="entities">Businesses &amp; Devices</button>
+        <button type="button" class="nav-item" data-view="alerts">Alerts &amp; Outbox</button>
+        <button type="button" class="nav-item" data-view="admin">Admin &amp; Audit Log</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-card">
+          <div id="user-name" class="user-name">-</div>
+          <div id="user-email" class="user-meta">-</div>
+          <div id="user-role" class="role-badge">-</div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-secondary btn-full">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 id="view-title">Overview &amp; Health</h2>
+          <p id="view-subtitle" class="muted">Real-time operational status across connected businesses, branches, and OSCU/VSCU devices</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="tenant-status-badge" class="pill pill-accepted">ACTIVE</span>
+          <button type="button" id="refresh-all-btn" class="btn btn-secondary">Refresh</button>
+        </div>
+      </header>
+
+      <div id="global-toast" class="alert hidden"></div>
+
+      <!-- VIEW: Overview -->
+      <section id="view-overview" class="view-section">
+        <div class="kpi-grid" id="kpi-grid"></div>
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h3>Certified Upstream Provider Connection</h3>
+              <button type="button" id="ov-test-conn-btn" class="btn btn-secondary btn-sm">Test Connection</button>
+            </div>
+            <div id="ov-provider-card" class="kv-list"></div>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h3>Ingestion &amp; Background Worker Health</h3>
+              <button type="button" id="ov-poll-btn" class="btn btn-secondary btn-sm">Trigger Poll Sync</button>
+            </div>
+            <div id="ov-jobs-card" class="kv-list"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Transactions Requiring Operator Attention</h3>
+            <span class="muted">Ambiguous timeouts must be reconciled before any retry</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Source Invoice</th><th>Business / Branch</th><th>Device</th>
+                  <th>Normalized Status</th><th>Raw Provider</th><th>Next Action</th><th>Inspect</th>
+                </tr>
+              </thead>
+              <tbody id="ov-attention-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Transactions Ledger -->
+      <section id="view-transactions" class="view-section hidden">
+        <div class="card">
+          <div class="card-header">
+            <h3>Searchable Transaction Ledger</h3>
+            <div class="row-actions">
+              <button type="button" id="open-sim-submit-btn" class="btn btn-primary btn-sm">Simulate Invoice Submit</button>
+              <a id="export-ledger-csv" href="/api/v1/transactions/export.csv" class="btn btn-secondary btn-sm">Export Redacted CSV</a>
+            </div>
+          </div>
+          <div class="filter-bar">
+            <input type="text" id="tx-q" placeholder="Search invoice ID, correlation ID, provider tx, PIN..." />
+            <select id="tx-biz-filter"><option value="">All Businesses</option></select>
+            <select id="tx-branch-filter"><option value="">All Branches</option></select>
+            <select id="tx-device-filter"><option value="">All Devices</option></select>
+            <select id="tx-status-filter">
+              <option value="">All Statuses</option>
+              <option value="accepted">accepted</option>
+              <option value="reconciled_accepted">reconciled_accepted</option>
+              <option value="unknown_timeout">unknown_timeout</option>
+              <option value="rejected">rejected</option>
+              <option value="dead_letter">dead_letter</option>
+              <option value="queued">queued</option>
+              <option value="submitted">submitted</option>
+              <option value="reconciled_rejected">reconciled_rejected</option>
+            </select>
+            <select id="tx-action-filter">
+              <option value="">All Next Actions</option>
+              <option value="reconcile">reconcile</option>
+              <option value="retry_eligible">retry_eligible</option>
+              <option value="contact_provider">contact_provider</option>
+              <option value="no_action">no_action</option>
+            </select>
+            <input type="date" id="tx-date-from" title="From date" />
+            <input type="date" id="tx-date-to" title="To date" />
+            <button type="button" id="tx-filter-btn" class="btn btn-primary btn-sm">Filter</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Source Invoice</th><th>Business / Branch</th><th>Device</th><th>Amount</th>
+                  <th>Normalized</th><th>Raw Provider</th><th>Next Action</th><th>Retries</th><th>Updated</th><th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="tx-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Exceptions & Retries -->
+      <section id="view-exceptions" class="view-section hidden">
+        <div class="card">
+          <div class="card-header">
+            <h3>Ambiguous Timeouts (`unknown_timeout`) — Blind Retry Strictly Blocked</h3>
+            <span class="pill pill-warn">Reconcile First</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Invoice</th><th>Branch / Device</th><th>Raw Error</th><th>Guidance</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="exc-timeouts-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Retry-Eligible Failures — Idempotent Retry Controls</h3>
+            <span class="pill pill-info">Manual Approval Required</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Invoice</th><th>Category</th><th>Attempts</th><th>Backoff / Approval</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="exc-retryable-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><h3>Dead-Letter &amp; Terminal Rejections</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Invoice</th><th>Status</th><th>Raw Code</th><th>Inspect</th></tr></thead>
+                <tbody id="exc-dlq-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Recent Idempotent Retry Attempts</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Invoice</th><th>Idempotency Key</th><th>#</th><th>Result</th><th>Backoff</th></tr></thead>
+                <tbody id="exc-attempts-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Reconciliation & CSV -->
+      <section id="view-reconciliation" class="view-section hidden">
+        <div class="card">
+          <div class="card-header">
+            <h3>Reconciliation Runs (Source vs Certified Upstream)</h3>
+            <div class="row-actions">
+              <input type="date" id="rec-date-from" />
+              <input type="date" id="rec-date-to" />
+              <button type="button" id="run-reconcile-btn" class="btn btn-primary btn-sm">Run Reconciliation</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Run #</th><th>Type</th><th>Matched</th><th>Missing</th><th>Unmatched</th><th>Conflicting</th><th>Completed</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="rec-runs-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="rec-detail-card">
+          <div class="card-header">
+            <h3 id="rec-detail-title">Reconciliation Run Items</h3>
+            <div class="row-actions">
+              <select id="rec-match-filter">
+                <option value="">All Items</option>
+                <option value="conflicting">Conflicting</option>
+                <option value="missing">Missing</option>
+                <option value="unmatched">Unmatched</option>
+                <option value="matched">Matched</option>
+              </select>
+              <a id="rec-export-link" href="#" class="btn btn-secondary btn-sm hidden">Download Redacted CSV</a>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Source Invoice</th><th>Match</th><th>Source Status</th><th>Provider Status</th><th>Reason</th><th>Resolution</th><th>Action</th></tr>
+              </thead>
+              <tbody id="rec-items-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Provider & Webhook Simulator -->
+      <section id="view-provider" class="view-section hidden">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header">
+              <h3>Certified Upstream Provider Settings</h3>
+              <button type="button" id="prv-test-btn" class="btn btn-secondary btn-sm">Test Connection</button>
+            </div>
+            <p class="muted">Credentials are encrypted at rest and never displayed in plaintext after save.</p>
+            <div id="prv-diag-box" class="alert hidden"></div>
+            <form id="provider-form" class="stack-form">
+              <label><span>Provider Name</span><input type="text" id="prv-name" required /></label>
+              <label>
+                <span>Environment</span>
+                <select id="prv-env"><option value="sandbox">sandbox</option><option value="production">production</option></select>
+              </label>
+              <label><span>Endpoint URL</span><input type="url" id="prv-url" required /></label>
+              <label>
+                <span>Auth Mode</span>
+                <select id="prv-auth-mode"><option value="api_key">api_key</option><option value="oauth_client">oauth_client</option></select>
+              </label>
+              <label>
+                <span>New API Key / Client Secret (leave blank to keep <strong id="prv-secret-hint"></strong>)</span>
+                <input type="password" id="prv-api-key" placeholder="Enter new partner secret only when rotating..." autocomplete="off" />
+              </label>
+              <label>
+                <span>New Webhook Signing Secret (leave blank to keep <strong id="prv-wh-hint"></strong>)</span>
+                <input type="password" id="prv-wh-secret" placeholder="Enter new webhook secret only when rotating..." autocomplete="off" />
+              </label>
+              <button type="submit" class="btn btn-primary">Save Encrypted Credentials</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Provider &amp; Webhook Event Simulator</h3>
+              <button type="button" id="prv-poll-btn" class="btn btn-secondary btn-sm">Run Poll Sync</button>
+            </div>
+            <p class="muted">Tests HMAC signature verification, replay protection, unique event deduplication, and out-of-order callbacks without exposing secrets to the browser.</p>
+            <form id="sim-webhook-form" class="stack-form">
+              <label>
+                <span>Target Invoice</span>
+                <select id="sim-wh-invoice" required></select>
+              </label>
+              <label>
+                <span>Callback / Fault Scenario</span>
+                <select id="sim-wh-scenario">
+                  <option value="accepted">Accepted Callback (ETIMS_000_ACCEPTED)</option>
+                  <option value="rejected_retryable">Retryable Rejection (ETIMS_ERR_RATE_LIMIT_429)</option>
+                  <option value="rejected_terminal">Terminal Rejection (ETIMS_ERR_INVALID_TAX_CODE)</option>
+                  <option value="timeout">Timeout / Ambiguous (HTTP_504_GATEWAY_TIMEOUT)</option>
+                  <option value="duplicate">Duplicate Webhook Delivery (same provider_event_id)</option>
+                  <option value="out_of_order">Out-of-Order Callback (stale seq preserved)</option>
+                  <option value="invalid_signature">Security Attack: Invalid HMAC Signature (401)</option>
+                  <option value="stale_timestamp">Security Attack: Expired Replay Timestamp (401)</option>
+                </select>
+              </label>
+              <button type="submit" class="btn btn-primary">Dispatch Simulated Callback</button>
+            </form>
+            <pre id="sim-wh-output" class="code-box hidden"></pre>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Webhook Intake &amp; Verification Log</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Provider Event ID</th><th>Seq</th><th>Sig Valid</th><th>Replay</th><th>Processing State</th><th>Summary</th><th>Received</th></tr></thead>
+              <tbody id="wh-events-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Businesses, Branches & Devices -->
+      <section id="view-entities" class="view-section hidden">
+        <div class="three-col">
+          <div class="card">
+            <div class="card-header"><h3>Add Customer Business</h3></div>
+            <form id="biz-form" class="stack-form">
+              <label><span>Business Name</span><input type="text" id="biz-name" required placeholder="Kasarani Hardware Ltd" /></label>
+              <label><span>Registration Ref</span><input type="text" id="biz-reg" required placeholder="PVT-KSH-2026" /></label>
+              <label><span>KRA PIN (stored encrypted &amp; masked)</span><input type="text" id="biz-pin" required placeholder="P051998877A" /></label>
+              <label><span>Provider Business ID</span><input type="text" id="biz-prv-id" required placeholder="PRV-BIZ-KSH-01" /></label>
+              <button type="submit" class="btn btn-primary btn-sm">Add Business</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Add Branch</h3></div>
+            <form id="branch-form" class="stack-form">
+              <label><span>Business</span><select id="br-biz-id" required></select></label>
+              <label><span>Branch Name</span><input type="text" id="br-name" required placeholder="Thika Rd Branch" /></label>
+              <label><span>Branch Code</span><input type="text" id="br-code" required placeholder="BR-THK-01" /></label>
+              <label><span>Provider Branch ID</span><input type="text" id="br-prv-id" required placeholder="PRV-BR-009" /></label>
+              <label><span>Location</span><input type="text" id="br-loc" placeholder="Nairobi" /></label>
+              <button type="submit" class="btn btn-primary btn-sm">Add Branch</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Register OSCU / VSCU Device</h3></div>
+            <form id="device-form" class="stack-form">
+              <label><span>Branch</span><select id="dev-branch-id" required></select></label>
+              <label><span>Device Name</span><input type="text" id="dev-name" required placeholder="Till 03" /></label>
+              <label><span>Type</span><select id="dev-type"><option value="OSCU">OSCU (Online)</option><option value="VSCU">VSCU (Virtual/Bulk)</option></select></label>
+              <label><span>Serial Number</span><input type="text" id="dev-serial" required placeholder="KRA-OSCU-THK-001" /></label>
+              <label><span>Provider Device ID (optional)</span><input type="text" id="dev-prv-id" placeholder="PRV-DEV-301" /></label>
+              <button type="submit" class="btn btn-primary btn-sm">Add Device</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Customer Businesses &amp; Devices</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Device</th><th>Type</th><th>Serial</th><th>Business (PIN Masked)</th><th>Branch</th><th>Provider Device ID</th><th>Mapping</th><th>Action</th></tr></thead>
+              <tbody id="entities-devices-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Alerts & Outbox -->
+      <section id="view-alerts" class="view-section hidden">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><h3>Create Alert Rule</h3></div>
+            <form id="alert-rule-form" class="stack-form">
+              <label><span>Rule Name</span><input type="text" id="al-name" required placeholder="Repeated Rejection Surge" /></label>
+              <label>
+                <span>Trigger Condition</span>
+                <select id="al-trigger">
+                  <option value="unknown_timeout">unknown_timeout</option>
+                  <option value="dead_letter">dead_letter</option>
+                  <option value="provider_outage">provider_outage</option>
+                  <option value="repeated_rejection">repeated_rejection</option>
+                  <option value="reconciliation_conflict">reconciliation_conflict</option>
+                </select>
+              </label>
+              <label><span>Threshold Count</span><input type="number" id="al-threshold" value="1" min="1" /></label>
+              <label><span>Window (Minutes)</span><input type="number" id="al-window" value="15" min="1" /></label>
+              <label><span>Destination Email</span><input type="email" id="al-email" required placeholder="ops@savannapos.co.ke" /></label>
+              <button type="submit" class="btn btn-primary btn-sm">Save Alert Rule</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Configured Alert Rules</h3></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Rule</th><th>Trigger</th><th>Threshold</th><th>Email</th><th>Status</th><th>Toggle</th></tr></thead>
+                <tbody id="alert-rules-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <h3>Simulated Notification Outbox (Sanitized — Zero PII / Zero Invoice Payloads)</h3>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Severity</th><th>Recipient</th><th>Subject</th><th>Sanitized Body</th><th>Sent At</th></tr></thead>
+              <tbody id="alert-outbox-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW: Admin & Audit Log -->
+      <section id="view-admin" class="view-section hidden">
+        <div class="two-col">
+          <div class="card">
+            <div class="card-header"><h3>Workspace Governance &amp; Suspension</h3></div>
+            <form id="tenant-settings-form" class="stack-form">
+              <label><span>Workspace Name</span><input type="text" id="ten-name" required /></label>
+              <label><span>Payload Retention Days</span><input type="number" id="ten-retention" min="30" value="90" /></label>
+              <label>
+                <span>Workspace Operational Status</span>
+                <select id="ten-status">
+                  <option value="active">active</option>
+                  <option value="suspended">suspended</option>
+                </select>
+              </label>
+              <label><span>Suspension Reason (if suspended)</span><input type="text" id="ten-reason" placeholder="Compliance review / non-payment" /></label>
+              <button type="submit" class="btn btn-primary btn-sm">Update Workspace</button>
+            </form>
+          </div>
+          <div class="card">
+            <div class="card-header"><h3>Invite Workspace User</h3></div>
+            <form id="invite-user-form" class="stack-form">
+              <label><span>Full Name</span><input type="text" id="inv-name" required /></label>
+              <label><span>Email</span><input type="email" id="inv-email" required /></label>
+              <label>
+                <span>Role</span>
+                <select id="inv-role">
+                  <option value="support_lead">Support Lead</option>
+                  <option value="finance_ops">Finance / Ops</option>
+                  <option value="cto_developer">CTO / Developer</option>
+                  <option value="vendor_admin">Vendor Admin</option>
+                </select>
+              </label>
+              <label><span>Initial Password (min 8 chars)</span><input type="password" id="inv-pass" required minlength="8" /></label>
+              <button type="submit" class="btn btn-primary btn-sm">Invite User</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Workspace Users &amp; RBAC Roles</h3></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Verified</th><th>Active</th><th>Actions</th></tr></thead>
+              <tbody id="admin-users-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Append-Only Audit Log</h3>
+            <div class="row-actions">
+              <input type="text" id="audit-q" placeholder="Filter by action, actor, correlation ID..." />
+              <button type="button" id="audit-filter-btn" class="btn btn-secondary btn-sm">Filter</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Resource</th><th>Correlation</th><th>Redacted Details</th></tr></thead>
+              <tbody id="audit-events-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Transaction Lifecycle Timeline Drawer -->
+  <aside id="tx-drawer" class="drawer hidden" aria-label="Transaction Timeline">
+    <div class="drawer-header">
+      <div>
+        <h3 id="drawer-inv-id">Invoice Details</h3>
+        <div id="drawer-corr" class="mono muted"></div>
+      </div>
+      <button type="button" id="close-drawer-btn" class="btn-icon">&times;</button>
+    </div>
+    <div id="drawer-content" class="drawer-body"></div>
+  </aside>
+
+  <!-- Simulate Invoice Submit Modal -->
+  <div id="sim-submit-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Simulate Upstream Invoice Submission</h2>
+        <button type="button" id="close-sim-submit-btn" class="btn-icon">&times;</button>
+      </div>
+      <form id="sim-submit-form" class="stack-form">
+        <label><span>Device (OSCU/VSCU)</span><select id="sub-device-id" required></select></label>
+        <label><span>Source Invoice ID</span><input type="text" id="sub-inv-id" placeholder="Auto-generated if empty" /></label>
+        <label><span>Total Amount (KES)</span><input type="number" id="sub-amount" value="18500" step="0.01" required /></label>
+        <label>
+          <span>Simulated Partner Outcome</span>
+          <select id="sub-scenario">
+            <option value="accepted">Accepted by KRA-certified partner</option>
+            <option value="timeout_accepted">Network Timeout (Upstream ACTUALLY Accepted)</option>
+            <option value="timeout_lost">Network Timeout (Upstream Never Received)</option>
+            <option value="rejected_retryable">Retryable Rejection (HTTP 503)</option>
+            <option value="rate_limited">Rate Limited (HTTP 429)</option>
+            <option value="rejected_terminal">Terminal Validation Rejection</option>
+            <option value="queued">Async VSCU Batch Queued</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Submit Through Adapter</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
